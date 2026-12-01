@@ -1,3 +1,4 @@
+import { scheduleAPI, scheduleStorage } from './horarios.js';
 import { DurableObject } from 'cloudflare:workers';
 import reviewBank from '../assets/data/revisao-historia-2026.json';
 import { reviewAction } from './revisao.js';
@@ -64,6 +65,7 @@ const report=e=>reply({error:e.status?e.message:'Não foi possível concluir ago
 export default {
  async fetch(request,env){
   const url=new URL(request.url);
+  if(url.pathname.startsWith('/api/horarios/'))return scheduleAPI(request,env,firebaseUser);
   const portal=url.pathname.startsWith(portalPrefix);
   if(!portal&&!url.pathname.startsWith(start))return env.ASSETS.fetch(request);
   try{
@@ -131,6 +133,7 @@ export class AtlasHistoria extends DurableObject{
   this.exams[subject]=bank;return bank;
  }
  async fetch(req){
+  if(new URL(req.url).pathname==='/api/horarios/plano')return scheduleStorage(req,this.storage,this.sql);
   try{
    const url=new URL(req.url),portal=url.pathname.startsWith(portalPrefix),base=portal?portalPrefix:start,path=url.pathname.slice(base.length),uid=req.headers.get('x-atlas-user'),now=Date.now();
    const candidate=req.headers.get('cookie')?.match(/(?:^|;\s*)atlas_historia=([a-f0-9]{64})(?:;|$)/)?.[1]||'';
