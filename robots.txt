@@ -1,6 +1,7 @@
 User-agent: *
 Allow: /
 Disallow: /admin/
+Disallow: /horario-das-aulas/
 Disallow: /direcao-rematriculas
 Disallow: /rematricula-escolar
 Disallow: /index.old.html

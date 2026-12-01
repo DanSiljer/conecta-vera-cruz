@@ -1,0 +1,9 @@
+import {firebaseConfig,isConfigured} from '../firebase-config.js';
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
+import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
+import {getFirestore,doc,getDoc} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
+const panel=document.getElementById('scheduleApp'),gate=document.getElementById('accessGate'),status=document.getElementById('accessStatus');
+let started=false,revision=0;
+function lock(message){panel.hidden=true;gate.hidden=false;status.textContent=message}
+async function start(){if(started)return;started=true;for(const src of ['solver.js','app.js','enhancements.js']){await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='/horario-das-aulas/'+src;script.onload=resolve;script.onerror=reject;document.body.append(script)})}}
+if(!isConfigured){lock('O acesso administrativo está temporariamente indisponível.')}else{try{const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);onAuthStateChanged(auth,async user=>{const current=++revision;lock('Verificando seu acesso…');if(!user){lock('Entre na área administrativa de rematrículas para acessar o horário das aulas.');return}try{const snap=await getDoc(doc(db,'direcaoUsuarios',user.uid));if(current!==revision)return;if(!snap.exists()||snap.data().ativo!==true){lock('Sua conta não tem permissão para acessar esta área. Procure a direção da escola.');return}await start();if(current!==revision)return;gate.hidden=true;panel.hidden=false}catch{lock('Não foi possível confirmar seu acesso. Volte à área administrativa e tente novamente.')}})}catch{lock('Não foi possível abrir o sistema. Tente novamente mais tarde.')}}
