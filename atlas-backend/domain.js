@@ -30,13 +30,13 @@ function submittedExam(result,room,exam){
 function viewResult(result,mode){
   return {score:result.score,marks:result.marks?JSON.parse(result.marks):null,sent:result.sent,mode};
 }
-function identifyMembers(body,students,portal){
+function identifyMembers(body,students,portal,nameOnly=false){
   const entries=body.members===undefined?[{id:body.student,pin:body.pin}]:body.members;
   if(!Array.isArray(entries)||!entries.length||entries.length>(portal?Math.min(10,students.length):students.length))fail('Marque pelo menos um nome da chamada.');
   const ids=new Set();
   return entries.map(entry=>{
     const person=portal&&!entry?.id?students.find(s=>s.pin===entry?.pin):students.find(s=>s.id===entry?.id);
-    if(!person||entry.pin!==person.pin)fail('Confira a chave individual de cada participante.',403);
+    if(!person||(!nameOnly&&entry.pin!==person.pin))fail('Confira a chave individual de cada participante.',403);
     if(ids.has(person.id))fail('Cada nome deve aparecer uma única vez no grupo.');
     ids.add(person.id);
     return person;
@@ -124,13 +124,14 @@ async function school(path,b,ctx){
     }
     fail('Opção indisponível.',404);
   }
-  if(!/^(?:[0-9A-F]{8}|[0-9A-F]{12})$/.test(String(b.code)))fail('Confira o código da turma na ficha entregue pela professora.');
-  const room=await repo.byCode(b.code);
+  const nameOnly=ctx.nameOnly===true&&Number(b.grade)===9;
+  if(!nameOnly&&!/^(?:[0-9A-F]{8}|[0-9A-F]{12})$/.test(String(b.code)))fail('Confira o código da turma na ficha entregue pela professora.');
+  const room=nameOnly?(await repo.rooms()).find(r=>r.id==='geralda-9a'):await repo.byCode(b.code);
   if(!belongs(room)||Number(b.grade)!==room.grade||!bank[room.grade])fail('Confira o colégio, o ano e o código da turma informado pela professora.',404);
   const students=await repo.students(room.id);
   if(path==='class'&&ctx.portal)return {room:describeRoom(room),count:students.length,students:students.map(s=>({id:s.id,name:s.name}))};
   if(path==='class')return {room:describeRoom(room),students:students.map(s=>({id:s.id,name:s.name}))};
-  const members=identifyMembers(b,students,ctx.portal);
+  const members=identifyMembers(b,students,ctx.portal,nameOnly);
   const ids=members.map(s=>s.id).sort();
   const team=ids.length>1?JSON.stringify(ids):null;
   const submitted=members.filter(x=>x.sent);
