@@ -179,7 +179,7 @@ export class AtlasHistoria extends DurableObject{
    else if(proof){bank=Object.fromEntries(await Promise.all([6,7,8,9,10].map(async g=>[g,await privateExam(this.env,g,true)])));}
    else {bank={...this.bank(subject)};if(subject==='historia')bank[10]=await privateExam(this.env,10,false);}
    const releaseKey=g=>(computingProof?'proof-release-computacao-geralda-':'proof-release-')+g;
-   const released=g=>!!this.sql.exec('SELECT 1 FROM settings WHERE id=?',releaseKey(g)).toArray().length;
+   const released=g=>(computingProof&&g===9)||!!this.sql.exec('SELECT 1 FROM settings WHERE id=?',releaseKey(g)).toArray().length;
    if(path==='t/proof-release'){
     if(!proof||!teacher)throw problem(403,'Acesso exclusivo da professora.');
     const g=Number(b.grade);if(!bank[g]?.available)throw problem(400,'A prova ainda não foi configurada.');
@@ -213,7 +213,7 @@ export class AtlasHistoria extends DurableObject{
       }
       seedStatus=complete?'ready':geraldaEnvelope.scheme==='atlas-password-v1'?'activate':'import';
      }
-     result=await school(path,b,{teacher,portal,repo,bank,proof,released});break;
+     result=await school(path,b,{teacher,portal,repo,bank,proof,released,nameOnly:computingProof&&Number(b.grade)===9});break;
     }catch(e){if(!e.retry||n===2)throw e;}
    }
    if(seedStatus!==null)result={...result,seedStatus};
