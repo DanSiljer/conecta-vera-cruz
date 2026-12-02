@@ -110,6 +110,7 @@ export class AtlasHistoria extends DurableObject{
    CREATE TABLE IF NOT EXISTS submissions(student TEXT PRIMARY KEY REFERENCES students(id),team TEXT,answers TEXT NOT NULL,marks TEXT,score INTEGER,sent TEXT NOT NULL);
    CREATE TABLE IF NOT EXISTS submissions_computacao(student TEXT PRIMARY KEY REFERENCES students(id),team TEXT,answers TEXT NOT NULL,marks TEXT,score INTEGER,sent TEXT NOT NULL);
    CREATE TABLE IF NOT EXISTS submissions_prova(student TEXT PRIMARY KEY REFERENCES students(id),team TEXT,answers TEXT NOT NULL,marks TEXT,score INTEGER,sent TEXT NOT NULL);
+   CREATE TABLE IF NOT EXISTS submissions_prova_computacao(student TEXT PRIMARY KEY REFERENCES students(id),team TEXT,answers TEXT NOT NULL,marks TEXT,score INTEGER,sent TEXT NOT NULL);
    CREATE TABLE IF NOT EXISTS settings(id TEXT PRIMARY KEY,value TEXT NOT NULL);
    CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,uid TEXT NOT NULL,expires INTEGER NOT NULL);
    CREATE TABLE IF NOT EXISTS attempts(bucket TEXT PRIMARY KEY,n INTEGER NOT NULL,expires INTEGER NOT NULL);
@@ -168,17 +169,22 @@ export class AtlasHistoria extends DurableObject{
     this.sql.exec('INSERT INTO sessions VALUES(?,?,?)',token,uid,now+seconds*1000);succeeded();
     return reply({ok:true},200,{'Set-Cookie':cookie(token,seconds,base)});
    }
-   const proof=portal&&b.subject!=='computacao'&&b.tipo==='prova';
-   const subject=proof?'prova':portal&&b.subject==='computacao'?'computacao':'historia';
+   const proof=portal&&b.tipo==='prova';
+   const computingSubject=portal&&b.subject==='computacao';
+   const computingProof=proof&&computingSubject;
+   if(computingProof&&b.school!=='geralda')throw problem(404,'Esta prova de Computação está disponível apenas no Geralda Maria.');
+   const subject=computingProof?'prova_computacao_geralda':proof?'prova':computingSubject?'computacao':'historia';
    let bank;
-   if(proof){bank=Object.fromEntries(await Promise.all([6,7,8,9,10].map(async g=>[g,await privateExam(this.env,g,true)])));}
+   if(computingProof){bank={9:await privateExam(this.env,9,true,true)};}
+   else if(proof){bank=Object.fromEntries(await Promise.all([6,7,8,9,10].map(async g=>[g,await privateExam(this.env,g,true)])));}
    else {bank={...this.bank(subject)};if(subject==='historia')bank[10]=await privateExam(this.env,10,false);}
-   const released=g=>!!this.sql.exec('SELECT 1 FROM settings WHERE id=?','proof-release-'+g).toArray().length;
+   const releaseKey=g=>(computingProof?'proof-release-computacao-geralda-':'proof-release-')+g;
+   const released=g=>!!this.sql.exec('SELECT 1 FROM settings WHERE id=?',releaseKey(g)).toArray().length;
    if(path==='t/proof-release'){
     if(!proof||!teacher)throw problem(403,'Acesso exclusivo da professora.');
     const g=Number(b.grade);if(!bank[g]?.available)throw problem(400,'A prova ainda não foi configurada.');
-    if(b.release===true)this.sql.exec('INSERT OR REPLACE INTO settings VALUES(?,?)','proof-release-'+g,'1');
-    else this.sql.exec('DELETE FROM settings WHERE id=?','proof-release-'+g);
+    if(b.release===true)this.sql.exec('INSERT OR REPLACE INTO settings VALUES(?,?)',releaseKey(g),'1');
+    else this.sql.exec('DELETE FROM settings WHERE id=?',releaseKey(g));
     return reply({ok:true,released:released(g)});
    }
    const firestore=portal&&!!this.env.FIREBASE_SERVICE_ACCOUNT;
@@ -194,11 +200,11 @@ export class AtlasHistoria extends DurableObject{
       }
      }
      if(path==='t/activate-geralda'){
-      if(!portal||!teacher||subject!=='computacao'||b.school==='luiz')throw problem(403,'Selecione Computação no Geralda Maria.');
+      if(!portal||!teacher||!computingSubject||b.school==='luiz')throw problem(403,'Selecione Computação no Geralda Maria.');
       const rooms=await openGeraldaSeed(b.password);
       result=await school('t/import',{subject:'computacao',school:'geralda',rooms},{teacher:true,portal:true,repo,bank});break;
      }
-     if(portal&&teacher&&path==='t/rooms'&&subject==='computacao'&&b.school!=='luiz'){
+     if(portal&&teacher&&path==='t/rooms'&&computingSubject&&b.school!=='luiz'){
       let complete=await geraldaReady(repo);
       if(!complete&&this.env.ATLAS_GERALDA_ROSTER){
        const rooms=privateGeraldaRoster(this.env);

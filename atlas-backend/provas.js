@@ -1,9 +1,9 @@
 // Conteúdo e gabaritos oficiais vêm exclusivamente dos segredos do Worker.
 const titles={"6":"Antiguidade e Idade Média","7":"Escravidão, resistências e transformações econômicas","8":"A construção do Brasil Imperial","9":"O mundo contemporâneo","10":"Educação e Diversidade Cultural"};
-export async function privateExam(env,grade,proof){
- const edition=proof?'prova-iii-2026-v1':'teste-eja-iii-2026-v1';
- const fallback={title:titles[grade],edition,objective:[],archive:{},available:false};
- const raw=env[proof?'ATLAS_PROVA_'+grade:'ATLAS_TESTE_EJA'];if(!raw)return fallback;
+export async function privateExam(env,grade,proof,computing=false){
+ const edition=computing?'prova-computacao-geralda-9-iii-2026-v1':proof?'prova-iii-2026-v1':'teste-eja-iii-2026-v1';
+ const fallback={title:computing?'Prova de Computação – 9º ano':titles[grade],edition,objective:[],archive:{},available:false};
+ const raw=env[computing?'ATLAS_PROVA_COMPUTACAO_GERALDA_9':proof?'ATLAS_PROVA_'+grade:'ATLAS_TESTE_EJA'];if(!raw)return fallback;
  try{
   const bytes=Uint8Array.from(atob(raw),c=>c.charCodeAt(0));
   const data=JSON.parse(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text());

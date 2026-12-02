@@ -104,7 +104,7 @@ async function school(path,b,ctx){
       const room={id:(geralda?'geralda-':'')+uid(),grade,label,mode,code:rand().slice(0,8)};
       await repo.create(room,buildStudents(room.id,names));return {room};
     }
-    const room=await repo.room(b.room);if(!belongs(room))fail('Turma não encontrada.',404);
+    const room=await repo.room(b.room);if(!belongs(room)||!bank[room.grade])fail('Turma não encontrada.',404);
     if(path==='t/add'){
       const names=namesFrom(b.names);if(!names.length)fail('Digite pelo menos um nome.');
       const list=await repo.students(room.id),existing=new Set(list.map(x=>x.name.toLocaleLowerCase('pt-BR')));
@@ -126,7 +126,7 @@ async function school(path,b,ctx){
   }
   if(!/^(?:[0-9A-F]{8}|[0-9A-F]{12})$/.test(String(b.code)))fail('Confira o código da turma na ficha entregue pela professora.');
   const room=await repo.byCode(b.code);
-  if(!belongs(room)||Number(b.grade)!==room.grade)fail('Confira o colégio, o ano e o código da turma informado pela professora.',404);
+  if(!belongs(room)||Number(b.grade)!==room.grade||!bank[room.grade])fail('Confira o colégio, o ano e o código da turma informado pela professora.',404);
   const students=await repo.students(room.id);
   if(path==='class'&&ctx.portal)return {room:describeRoom(room),count:students.length,students:students.map(s=>({id:s.id,name:s.name}))};
   if(path==='class')return {room:describeRoom(room),students:students.map(s=>({id:s.id,name:s.name}))};
