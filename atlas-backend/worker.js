@@ -111,6 +111,7 @@ export class AtlasHistoria extends DurableObject{
    CREATE TABLE IF NOT EXISTS submissions_computacao(student TEXT PRIMARY KEY REFERENCES students(id),team TEXT,answers TEXT NOT NULL,marks TEXT,score INTEGER,sent TEXT NOT NULL);
    CREATE TABLE IF NOT EXISTS submissions_prova(student TEXT PRIMARY KEY REFERENCES students(id),team TEXT,answers TEXT NOT NULL,marks TEXT,score INTEGER,sent TEXT NOT NULL);
    CREATE TABLE IF NOT EXISTS submissions_prova_computacao(student TEXT PRIMARY KEY REFERENCES students(id),team TEXT,answers TEXT NOT NULL,marks TEXT,score INTEGER,sent TEXT NOT NULL);
+   CREATE TABLE IF NOT EXISTS submissions_prova_computacao_luiz(student TEXT PRIMARY KEY REFERENCES students(id),team TEXT,answers TEXT NOT NULL,marks TEXT,score INTEGER,sent TEXT NOT NULL);
    CREATE TABLE IF NOT EXISTS settings(id TEXT PRIMARY KEY,value TEXT NOT NULL);
    CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,uid TEXT NOT NULL,expires INTEGER NOT NULL);
    CREATE TABLE IF NOT EXISTS attempts(bucket TEXT PRIMARY KEY,n INTEGER NOT NULL,expires INTEGER NOT NULL);
@@ -172,13 +173,14 @@ export class AtlasHistoria extends DurableObject{
    const proof=portal&&b.tipo==='prova';
    const computingSubject=portal&&b.subject==='computacao';
    const computingProof=proof&&computingSubject;
-   if(computingProof&&b.school!=='geralda')throw problem(404,'Esta prova de Computação está disponível apenas no Geralda Maria.');
-   const subject=computingProof?'prova_computacao_geralda':proof?'prova':computingSubject?'computacao':'historia';
+   if(computingProof&&!['luiz','geralda'].includes(b.school))throw problem(400,'Selecione o colégio.');
+   const computingSchool=b.school==='luiz'?'luiz':'geralda';
+   const subject=computingProof?'prova_computacao_'+computingSchool:proof?'prova':computingSubject?'computacao':'historia';
    let bank;
-   if(computingProof){bank={9:await privateExam(this.env,9,true,true)};}
+   if(computingProof){bank=Object.fromEntries(await Promise.all([6,7,8,9].map(async g=>[g,await privateExam(this.env,g,true,computingSchool)])));}
    else if(proof){bank=Object.fromEntries(await Promise.all([6,7,8,9,10].map(async g=>[g,await privateExam(this.env,g,true)])));}
    else {bank={...this.bank(subject)};if(subject==='historia')bank[10]=await privateExam(this.env,10,false);}
-   const releaseKey=g=>(computingProof?'proof-release-computacao-geralda-':'proof-release-')+g;
+   const releaseKey=g=>(computingProof?'proof-release-computacao-'+computingSchool+'-':'proof-release-')+g;
    // Provas configuradas da III unidade de 2026 ficam abertas por padrão.
    // A professora pode fechar cada ano explicitamente, sem remover o caderno.
    const released=g=>!!bank[g]?.available&&this.sql.exec('SELECT value FROM settings WHERE id=?',releaseKey(g)).toArray()[0]?.value!=='0';
@@ -215,7 +217,7 @@ export class AtlasHistoria extends DurableObject{
       }
       seedStatus=complete?'ready':geraldaEnvelope.scheme==='atlas-password-v1'?'activate':'import';
      }
-     result=await school(path,b,{teacher,portal,repo,bank,proof,released,nameOnly:computingProof&&Number(b.grade)===9});break;
+     result=await school(path,b,{teacher,portal,repo,bank,proof,released,nameOnly:computingProof&&computingSchool==='geralda'&&Number(b.grade)===9});break;
     }catch(e){if(!e.retry||n===2)throw e;}
    }
    if(seedStatus!==null)result={...result,seedStatus};
