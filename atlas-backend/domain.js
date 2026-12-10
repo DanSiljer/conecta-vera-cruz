@@ -140,7 +140,7 @@ async function school(path,b,ctx){
   const result=submitted.length?await repo.result(ids[0]):null;
   const exam=bank[room.grade];
   if(!exam)fail('Caderno indisponível para esta turma.',404);
-  if(!result&&exam.available===false)fail('A professora ainda não disponibilizou este caderno.',409);
+  if(!result&&exam.available===false)fail('O caderno desta avaliação ainda não está configurado no servidor. Avise a professora.',409);
   if(!result&&ctx.proof&&!ctx.released(room.grade))fail('A prova ainda não foi liberada pela professora.',409);
   const receipt=result?viewResult(result,submittedExam(result,room,exam).mode):null;
   if(path==='start'){
